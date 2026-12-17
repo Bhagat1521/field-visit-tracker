@@ -18,4 +18,36 @@ buildscript {
     }
 }
 
+// Windows + SDK CMake 3.22.1 ships Ninja 1.10.2, which is not long-path aware.
+// Native modules nest .cxx output under node_modules, so Ninja's working directory
+// plus relative Prefab paths exceed MAX_PATH (260). Ninja then treats those files
+// as missing and re-runs CMake until: manifest 'build.ninja' still dirty after 100 tries.
+// Keep CMake/Ninja artifacts on a short absolute path on Windows only.
+// Register this before the React Native root plugin evaluates subprojects.
+def isWindowsHost = System.getProperty("os.name").toLowerCase().contains("windows")
+if (isWindowsHost) {
+    def localAppData = System.getenv("LOCALAPPDATA")
+    def shortCxxRoot = localAppData ? new File(localAppData, "fvt-cxx") : new File("C:/cxx/fvt")
+
+    subprojects { subproject ->
+        def applyShortCxxStaging = {
+            def androidExt = subproject.extensions.findByName("android")
+            if (androidExt == null) {
+                return
+            }
+            def stagingDir = new File(shortCxxRoot, subproject.name)
+            stagingDir.mkdirs()
+            androidExt.externalNativeBuild.cmake.buildStagingDirectory = stagingDir
+        }
+
+        // AGP locks buildStagingDirectory after evaluation, so set it as soon as
+        // the Android plugin is applied.
+        ["com.android.application", "com.android.library"].each { pluginId ->
+            subproject.pluginManager.withPlugin(pluginId) {
+                applyShortCxxStaging()
+            }
+        }
+    }
+}
+
 apply plugin: "com.facebook.react.rootproject"

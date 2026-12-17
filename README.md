@@ -1,113 +1,59 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Field Visit Tracker
 
-# Getting Started
+A small offline-first React Native app for recording field visits and synchronizing them when connectivity is available.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Requirements
 
-## Step 1: Start Metro
+- Node.js 22.11 or newer
+- Android Studio with the Android SDK and a configured emulator/device
+- Xcode and CocoaPods for iOS builds (macOS only)
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Setup
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+From this directory:
 
 ```sh
-# Using npm
+npm install
 npm start
-
-# OR using Yarn
-yarn start
 ```
 
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
+In another terminal, run the app:
 
 ```sh
-# Using npm
 npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-New apps use Swift Package Manager (SPM) for iOS dependencies. `init` sets this up for you, so you do not need CocoaPods or `pod install`.
-
-```sh
-# Using npm
+# or, on macOS:
 npm run ios
-
-# OR using Yarn
-yarn ios
 ```
 
-When you add or remove a native library, the next iOS build picks up the change. To refresh the Swift Package Manager setup by hand, run:
+For iOS, install native pods after adding native dependencies:
 
 ```sh
-npx react-native spm update
+cd ios && pod install && cd ..
 ```
 
-If `init` printed a warning that the Swift Package Manager setup failed, run this command in the project folder, then try again:
+The project uses React Native CLI (not Expo). The Android Gradle setup is already in the repository. Rebuild the native app after installing native packages.
+
+On Windows, extract the project into a short path such as `C:\src\FieldVisitTracker` before building. The native CMake toolchain can exceed Windows' path limit when the checkout or Gradle cache lives under a deeply nested directory.
+
+## App flow
+
+The **New visit** screen captures customer/organization and location (required), plus an optional contact and notes. The **Visits** screen lists locally saved records with their sync state. Pull to refresh reloads the local list, and **Sync now** retries pending visits.
+
+## Architecture
+
+- `App.jsx` mounts the safe-area provider and the field visits experience.
+- `src/screens/` contains the New visit and Visits screens.
+- `src/components/` holds the shared glass-style UI pieces.
+- `src/hooks/useFieldVisits.js` owns form state, validation, connectivity, refresh, and save/sync actions.
+- `src/storage/database.js` uses Nitro SQLite to create a `visits` table and provide the local repository. Each visit is committed locally with `pending` status before a sync is attempted. The primary key is a stable visit ID.
+- `src/services/syncService.js` watches NetInfo, sends pending rows to a local fake API receipt table, marks rows synced only after acceptance, and preserves rows plus error details on failure. It serializes concurrent sync calls and retries failures with exponential backoff (up to 30 seconds). Both visit IDs and fake API receipt IDs are unique, so retries (including a retry after an interrupted sync) do not create duplicate visits or receipts.
+- `android/` and `ios/` contain the native React Native CLI projects. Native dependencies are autolinked through the React Native Gradle/CocoaPods setup.
+
+The fake API deliberately stays local; no backend or credentials are required. Production use would replace `fakeApiSync` with an authenticated HTTP request that accepts the visit ID as an idempotency key.
+
+## Checks
 
 ```sh
-npx react-native spm add --deintegrate
+npm test -- --runInBand
+npm run lint
 ```
-
-#### Using CocoaPods instead
-
-To create a new app with CocoaPods, add `--skip-spm` to the `init` command:
-
-```sh
-npx @react-native-community/cli@latest init MyApp --skip-spm
-```
-
-To switch an existing app from Swift Package Manager to CocoaPods, run:
-
-```sh
-npx react-native spm deinit
-bundle install
-cd ios && bundle exec pod install
-```
-
-With CocoaPods, run `bundle exec pod install` again each time you update your native dependencies. For more information, see the [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
